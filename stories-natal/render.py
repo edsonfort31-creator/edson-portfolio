@@ -57,14 +57,17 @@ if not PERSONAGEM:
 # ------------------------------------------------------------------ dados
 # main = foto principal (costas, onde está a estampa grande); alt = frente (secundária)
 ITEMS = {
-    'meia_roxo':     dict(main='meia-ox-roxo', label='MEIA OX · ROXO', pair=True, h=370),
-    'meia_vermelho': dict(main='meia-ox-vermelho', label='MEIA OX · VERMELHO', pair=True, h=370),
-    'meia_preta':    dict(main='meia-ox-preta', label='MEIA OX · PRETA', pair=True, h=370),
-    'meia_branco':   dict(main='meia-ox-branco', label='MEIA OX · BRANCO', pair=True, h=370),
-    'meia_rania':    dict(main='meia-raniandark', label='MEIA RANIANDARK', pair=True, h=360),
-    'meia_barras':   dict(main='meia-ox-codigo-barras', label='MEIA OX · CÓDIGO DE BARRAS', pair=True, h=340),
+    # meias: ilustração genérica em pixel art (a pedido do cliente, sem foto)
+    'meia_roxo':     dict(gen=((128, 64, 204), DARK), label='MEIA OX · ROXO', pair=True, h=400),
+    'meia_vermelho': dict(gen=((206, 40, 46), DARK), label='MEIA OX · VERMELHO', pair=True, h=400),
+    'meia_preta':    dict(gen=((44, 44, 48), CREAM), label='MEIA OX · PRETA', pair=True, h=400),
+    'meia_branco':   dict(gen=((236, 232, 224), RED), label='MEIA OX · BRANCO', pair=True, h=400),
+    'meia_rania':    dict(gen=((60, 58, 62), RED), label='MEIA RANIANDARK', pair=True, h=400),
+    'meia_barras':   dict(gen=((236, 232, 224), DARK), label='MEIA OX · CÓDIGO DE BARRAS', pair=True, h=400),
     'bone_dad':      dict(main='bone-dad-hat-ranian', label='BONÉ DAD HAT RANIAN', h=400),
     'bone_skt':      dict(main='bone-five-panel-skt', label='BONÉ FIVE PANEL SKT', h=400),
+    'pote_chaos':    dict(main='pote-chaos', label='OX CHAOS PRÉ-TREINO 300G', h=560),
+    'pote_creatinox': dict(main='pote-creatinox', label='CREATINOX TITANIUM 300G', h=540),
 }
 for _k, _f, _l in (('vegeta', 'camiseta-vegeta', 'CAMISETA VEGETA'),
                    ('majin', 'camiseta-majin-boo', 'CAMISETA MAJIN BOO'),
@@ -94,7 +97,15 @@ COMBOS = {
             mood='boss', bg='boss'),
     7: dict(name='SUMMER', file='Story-Combo-7-Summer', price='299',
             items=[('transformer', 'transform'), ('asthetic', 'roll')], mood='summer', bg='summer'),
+    # combo de suplementos: sem tema de Natal e sem validade definida
+    8: dict(name='TREINO COMPLETO', file='Story-Combo-8-Treino-Completo', price='139,00',
+            items=[('pote_chaos', 'power'), ('pote_creatinox', 'drop')], mood='fight', bg='nutri',
+            sub='COMBO OX NUTRITION', pill='Combo OX Nutrition', brand='OX NUTRITION'),
 }
+for _c in COMBOS.values():
+    _c.setdefault('sub', 'COMBO DE NATAL')
+    _c.setdefault('pill', 'Combo de Natal Raniandark · até 31/12')
+    _c.setdefault('brand', 'RANIANDARK')
 
 
 # ------------------------------------------------------------------ utilidades
@@ -207,9 +218,45 @@ def pixel_outline(alpha, grow_lo, color):
     return im
 
 
+def shade(c, k):
+    return tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+@lru_cache(None)
+def sock_sprite(col, stripe):
+    """meia genérica (vista lateral) em pixel art, sem logo."""
+    w, h = 36, 50
+    im = Image.new('RGBA', (w, h))
+    d = ImageDraw.Draw(im)
+    C, D, L = col, shade(col, 0.72), shade(col, 1.18) if sum(col) < 600 else shade(col, 1.0)
+    d.rounded_rectangle((22, 31, 34, 47), 7, fill=D)            # biqueira
+    d.rectangle((7, 31, 26, 47), fill=C)                          # pé
+    d.rounded_rectangle((7, 31, 30, 47), 7, fill=None)
+    d.rectangle((7, 1, 21, 40), fill=C)                           # cano
+    d.pieslice((5, 34, 21, 50), 90, 180, fill=D)                  # calcanhar
+    d.rectangle((7, 1, 21, 6), fill=L)                            # punho canelado
+    for x in range(8, 21, 2):
+        d.line((x, 1, x, 6), fill=D)
+    for y0 in (10, 15):                                           # listras
+        d.rectangle((7, y0, 21, y0 + 2), fill=stripe)
+    d.line((8, 7, 8, 38), fill=L)                                 # luz
+    d.line((20, 7, 20, 30), fill=D)                               # sombra
+    d.line((10, 44, 26, 44), fill=D)                              # sola
+    a = im.getchannel('A').point(lambda v: 255 if v else 0)
+    ol = a.filter(ImageFilter.MaxFilter(3))
+    out = Image.new('RGBA', (w, h), DARK + (0,))
+    out.putalpha(ol)
+    out.alpha_composite(im)
+    return out
+
+
 @lru_cache(None)
 def item_base(key, height, view='main'):
     it = ITEMS[key]
+    if 'gen' in it:
+        sp = sock_sprite(*it['gen'])
+        k = max(1, round(height / sp.height))
+        return sp.resize((sp.width * k, sp.height * k), Image.NEAREST)
     name = it.get(view) or it['main']
     src = Image.open(os.path.join(HERE, 'pecas', name + '.png')).convert('RGBA')
     sc = height / src.height
@@ -587,7 +634,7 @@ def background(kind):
     d = ImageDraw.Draw(im)
     # placar
     d.rectangle((LW - 62, 40, LW - 10, 56), fill=DARK, outline=(60, 56, 56))
-    tiny(d, '31/12', LW - 55, 46, RED_L)
+    tiny(d, '31/12' if kind != 'nutri' else ' OX ', LW - 55, 46, RED_L)
     # rack de halteres
     d.rectangle((6, 306, LW - 6, 309), fill=(46, 44, 48), outline=DARK)
     d.rectangle((6, 326, LW - 6, 329), fill=(46, 44, 48), outline=DARK)
@@ -620,6 +667,8 @@ def background(kind):
     draw_kettlebell(d, 6, 440)
     for i, r_ in enumerate((14, 12, 10)):
         paste(im, plate_img(r_, RED if i == 0 else (60, 60, 66), ['20', '10', '5'][i]), 150 + i * 6, 452 - i * 3, resample=Image.NEAREST)
+    if kind == 'nutri':
+        return im
     # árvore de Natal de anilhas
     ty = HORIZON + 4
     for i, wdt in enumerate((44, 38, 32, 26, 20, 14, 8)):
@@ -710,7 +759,7 @@ def hud(dst, t, sch):
         # emblema de texto no lugar do retrato (sem personagem inventado)
         paste(layer, txt('OX', 'anton', 110, fill=CREAM, stroke=4, sfill=DARK, shadow=6, shcol=RED), 110, 90)
         paste(layer, txt('STORE', 'press', 16, fill=GOLD), 110, 176)
-        paste(layer, txt('RANIANDARK', 'press', 32, fill=CREAM, shadow=4, shcol=RED_D), 208, 10, 'lt')
+        paste(layer, txt(sch['c']['brand'], 'press', 32, fill=CREAM, shadow=4, shcol=RED_D), 208, 10, 'lt')
         paste(layer, txt('P1', 'press', 16, fill=GOLD), 560, 22, 'lt')
     hp = ease_out((t - 0.3) / 0.6)
     bar(layer, 208, 54, 866, 102, hp, GOLD, (255, 236, 160))
@@ -725,7 +774,8 @@ def hud(dst, t, sch):
     paste(layer, txt(f'{rem:02d}', 'press', 64, fill=CREAM, shadow=6, shcol=RED), 967, 70)
     paste(layer, txt('TIME', 'press', 16, fill=GOLD), 967, 170)
     # combo / natal tag
-    paste(layer, txt('NATAL', 'press', 16, fill=RED_L), 967, 196)
+    if sch['c']['bg'] != 'nutri':
+        paste(layer, txt('NATAL', 'press', 16, fill=RED_L), 967, 196)
     paste(dst, layer, 0, 258, 'lt', alpha=a)
 
 
@@ -785,6 +835,11 @@ def build_schedule(cid):
                    (s + 0.3 * L + 0.02, 'explosion', dict(d=0.4)), (rev, 'coin', None)]
             shakes += [(s + 0.3 * L, 18, 0.3)]
             flashes += [(s + 0.3 * L, 0.05, 0.4)]
+        elif fx == 'drop':
+            ev += [(s, 'swoosh', dict(d=0.3, up=False)), (rev - 0.01, 'impact', dict(big=1.5)),
+                   (rev, 'explosion', dict(d=0.45)), (rev + 0.07, 'ding', None)]
+            shakes += [(rev, 32, 0.45)]
+            flashes += [(rev, 0.06, 0.55)]
         elif fx == 'transform':
             ev += [(s, 'transform', None), (rev, 'impact', dict(big=0.6)), (rev + 0.02, 'powerup', dict(d=0.35))]
             shakes += [(rev, 12, 0.2)]
@@ -884,7 +939,8 @@ def item_show(back, top_hi, t, sl, sch):
         if u < 0.3 * L:
             for k in range(3):
                 if int(t * 30) % 3 != k:
-                    draw_lightning(back, lcx + (k - 1) * 40, 60, lcx + (k - 1) * 10, lcy + 20, seed=int(t * 30) + k)
+                    draw_lightning(back, lcx + (k - 1) * 40, 60, lcx + (k - 1) * 10, lcy + 20, seed=int(t * 30) + k,
+                                   col=RED_L if sch['c']['bg'] == 'nutri' else CREAM)
         draw_rays(back, lcx, lcy, 90, -t * 60, (90, 22, 26))
         particles(back, t - rev, 5 + sl['i'], lcx, lcy, n=36, spd=120, g=60, life=0.7)
     elif fx == 'halo':
@@ -924,10 +980,27 @@ def item_show(back, top_hi, t, sl, sch):
             dust(back, tt, lcx, floor_lo - 4, seed=9, n=10, life=0.6)
             draw_rays(back, lcx, lcy, 84, t * 50, (90, 22, 26))
         particles(back, t - hit, 99, lcx, floor_lo - 13, n=30, spd=100, g=180, life=0.6, up=True)
+    elif fx == 'drop':
+        tt = t - rev
+        by = (cy + ih // 2) // S
+        if tt >= 0:
+            d = ImageDraw.Draw(back)
+            for k in range(3):   # ondas de choque no chão
+                rr = int(20 + (60 + k * 20) * ease_out(tt / 0.5))
+                if tt < 0.5 + k * 0.05:
+                    d.ellipse((lcx - rr, by - rr // 5, lcx + rr, by + rr // 5), outline=(RED_L, RED, RED_D)[k])
+            dust(back, tt, lcx, by, seed=21, n=14, life=0.7)
+            particles(back, tt, 23, lcx, by - 4, n=40, spd=120, g=220, life=0.6, up=True)
+            draw_rays(back, lcx, lcy, 88, t * 45, (90, 22, 26))
     elif fx == 'transform':
         draw_rays(back, lcx, lcy, 90, t * 70, (60, 40, 70) if sch['c']['bg'] == 'summer' else (90, 22, 26))
 
     # --- peça (alta res)
+    if fx == 'drop' and t < rev:
+        fu = clamp(u / (rev - s))
+        y = -400 + (cy + 400) * fu * fu
+        paste(top_hi, img, cx, int(y))
+        return
     if t < rev and fx not in ('transform', 'halo', 'chest'):
         return
     bob = q(10 * math.sin(t * 5), 2)
@@ -1006,7 +1079,7 @@ def item_show(back, top_hi, t, sl, sch):
     paste(top_hi, lab, cx, cy + ih // 2 + 70, alpha=la)
     # textos de efeito
     tag = {'chest': 'ITEM GET!', 'power': 'POWER UP!', 'transform': 'TRANSFORM!', 'halo': 'BLESSED!',
-           'loot': 'LOOT!', 'roll': 'CRASH!'}[fx]
+           'loot': 'LOOT!', 'roll': 'CRASH!', 'drop': 'IMPACT!'}[fx]
     if 0 <= tu < 0.6 * L:
         im = txt(tag, 'press', 48, fill=GOLD, stroke=0, shadow=6, shcol=RED_D)
         paste(top_hi, im, 600, 1490 + (0 if tu > 0.1 else q((0.1 - tu) * 600)))
@@ -1118,7 +1191,7 @@ def title(dst, t, sch):
     u = (t - 1.38) / 0.14
     sc = 1 + 1.0 * (1 - ease_out(u))
     a = clamp(u * 2)
-    paste(dst, txt('COMBO DE NATAL', 'press', 32, fill=GOLD, shadow=4, shcol=RED_D), W // 2, 512, alpha=a)
+    paste(dst, txt(sch['c']['sub'], 'press', 32, fill=GOLD, shadow=4, shcol=RED_D), W // 2, 512, alpha=a)
     name = txt(sch['c']['name'], 'anton', 190, fill=CREAM, stroke=6, sfill=DARK, shadow=12, shcol=RED)
     if name.width > 1000:
         name = name.resize((1000, int(name.height * 1000 / name.width)), Image.LANCZOS)
@@ -1193,7 +1266,7 @@ def price(dst, back, t, sch):
         paste(dst, rs, int(x0 + rs.width * sc / 2), 1230, scale=sc)
         paste(dst, big, int(x0 + (rs.width + 10) * sc + big.width * sc / 2), 1260, scale=sc)
         if t >= sch['tp1']:
-            pill_t = 'Combo de Natal Raniandark · até 31/12'
+            pill_t = sch['c']['pill']
             pt = txt(pill_t, 'inter800', 36, fill=CREAM)
             pill = Image.new('RGBA', (pt.width + 48, pt.height + 28))
             d = ImageDraw.Draw(pill)
@@ -1283,8 +1356,9 @@ def render_frame(args):
         back.alpha_composite(pulse)
         if int(t * 10) % 17 == 0:
             draw_lightning(back, random.Random(int(t * 10)).randint(20, 250), 120, random.Random(int(t * 10) + 1).randint(20, 250), 300, int(t * 10))
-    tree_lights(back, t, kind)
-    if kind != 'summer':
+    if kind != 'nutri':
+        tree_lights(back, t, kind)
+    if kind not in ('summer', 'nutri'):
         snow(back, t)
     else:
         d = ImageDraw.Draw(back)

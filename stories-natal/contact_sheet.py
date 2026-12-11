@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw, ImageFont
 src, out = sys.argv[1], sys.argv[2]
 cols = int(sys.argv[3]) if len(sys.argv) > 3 else 6
 fs = sorted(glob.glob(os.path.join(src, '*.png')))
-CW, CH = 300, 380
+CW, CH = int(os.environ.get("CW", 300)), int(os.environ.get("CH", 380))
 rows = (len(fs) + cols - 1) // cols
 sheet = Image.new('RGB', (CW * cols, CH * rows), 'white')
 chk = Image.new('RGB', (CW, CH - 30), (200, 200, 200))
