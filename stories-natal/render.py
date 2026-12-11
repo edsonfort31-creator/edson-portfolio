@@ -47,37 +47,53 @@ HORIZON = 352          # início do chão (low res)
 ITEM_C = (660, 1030)   # centro da vitrine da peça
 ITEM_H = 600
 
+# Camada "personagem": pronta no código, DESLIGADA até chegar o character sheet oficial.
+# Ligar com PERSONAGEM=1 (usa assets/sprites/*). Desligada = nenhuma figura é desenhada.
+PERSONAGEM = os.environ.get('PERSONAGEM', '0') == '1'
+ABSORB = (454, 395)    # peças "entram" na barra de POWER do HUD
+if not PERSONAGEM:
+    ITEM_C = (540, 1040)
+
 # ------------------------------------------------------------------ dados
+# main = foto principal (costas, onde está a estampa grande); alt = frente (secundária)
 ITEMS = {
-    'sock_black':  dict(file='sock_black.png',  label='MEIA OX · PRETA', fx='loot', h=560),
-    'sock_purple': dict(file='sock_purple.png', label='MEIA OX · ROXA', fx='loot', h=540),
-    'sock_white':  dict(file='sock_white.png',  label='MEIA OX · BRANCA', fx='loot', h=540),
-    'goku':        dict(file='goku.png',        label='CAMISETA OX BRASIL · P&B', fx='power'),
-    'goku_ssj':    dict(file='goku_ssj.png',    label='CAMISETA OX BRASIL · GOLD', fx='power'),
-    'vegeta':      dict(file='vegeta.png',      label='CAMISETA OX BRASIL · OFF-WHITE', fx='power'),
-    'buu':         dict(file='buu.png',         label='CAMISETA OX BRASIL · ROSA', fx='power'),
-    'angel':       dict(file='angel.png',       label="CAMISETA IN GOD'S HANDS", fx='halo'),
-    'aesthetics':  dict(file='aesthetics.png',  label='REGATA AESTHETICS', fx='roll'),
-    'optimus':     dict(file='optimus.png',     label='REGATA BE UNBREAKABLE', fx='transform'),
-    'cap':         dict(file=None,              label='BONÉ OX', fx='chest', h=330),
+    'meia_roxo':     dict(main='meia-ox-roxo', label='MEIA OX · ROXO', pair=True, h=370),
+    'meia_vermelho': dict(main='meia-ox-vermelho', label='MEIA OX · VERMELHO', pair=True, h=370),
+    'meia_preta':    dict(main='meia-ox-preta', label='MEIA OX · PRETA', pair=True, h=370),
+    'meia_branco':   dict(main='meia-ox-branco', label='MEIA OX · BRANCO', pair=True, h=370),
+    'meia_rania':    dict(main='meia-raniandark', label='MEIA RANIANDARK', pair=True, h=360),
+    'meia_barras':   dict(main='meia-ox-codigo-barras', label='MEIA OX · CÓDIGO DE BARRAS', pair=True, h=340),
+    'bone_dad':      dict(main='bone-dad-hat-ranian', label='BONÉ DAD HAT RANIAN', h=400),
+    'bone_skt':      dict(main='bone-five-panel-skt', label='BONÉ FIVE PANEL SKT', h=400),
 }
+for _k, _f, _l in (('vegeta', 'camiseta-vegeta', 'CAMISETA VEGETA'),
+                   ('majin', 'camiseta-majin-boo', 'CAMISETA MAJIN BOO'),
+                   ('goku_dourado', 'camiseta-goku-dourado', 'CAMISETA GOKU DOURADO'),
+                   ('goku_brasil', 'camiseta-goku-brasil', 'CAMISETA GOKU BRASIL'),
+                   ('anjo', 'camiseta-anjo', 'CAMISETA ANJO DA GUARDA'),
+                   ('street', 'camiseta-street-offwhite', 'CAMISETA OXFITNESS STREET'),
+                   ('maxpump', 'camiseta-maxpump-dragao', 'CAMISETA MAXPUMP DRAGÃO'),
+                   ('raglan', 'camiseta-raglan', 'CAMISETA POLIAMIDA RAGLAN'),
+                   ('transformer', 'regata-transformer', 'REGATA TRANSFORMER'),
+                   ('asthetic', 'regata-aesthetic', 'REGATA ASTHETIC RANIANDARK')):
+    ITEMS[_k] = dict(main=_f + '-costas', alt=_f + '-frente', label=_l, h=600)
 
 COMBOS = {
     1: dict(name='PERFORMANCE', file='Story-Combo-1-Performance', price='69,90',
-            items=[('sock_black', 'loot'), ('sock_purple', 'chest')], mood='fight', bg='gym'),
+            items=[('meia_roxo', 'loot'), ('meia_vermelho', 'chest')], mood='fight', bg='gym'),
     2: dict(name='ESSENTIAL', file='Story-Combo-2-Essential', price='219',
-            items=[('goku', 'power'), ('sock_white', 'loot')], mood='fight', bg='gym'),
+            items=[('street', 'power'), ('meia_preta', 'loot')], mood='fight', bg='gym'),
     3: dict(name='LIFESTYLE', file='Story-Combo-3-Lifestyle', price='269,90',
-            items=[('angel', 'halo'), ('aesthetics', 'roll')], mood='fight', bg='gym'),
+            items=[('anjo', 'halo'), ('asthetic', 'roll')], mood='fight', bg='gym'),
     4: dict(name='SIGNATURE', file='Story-Combo-4-Signature', price='299',
-            items=[('vegeta', 'power'), ('cap', 'chest'), ('sock_purple', 'loot')], mood='fight', bg='gym'),
+            items=[('goku_brasil', 'power'), ('bone_skt', 'chest'), ('meia_branco', 'loot')], mood='fight', bg='gym'),
     5: dict(name='DOUBLE', file='Story-Combo-5-Double', price='369,90',
-            items=[('goku_ssj', 'power'), ('buu', 'power')], mood='fight', bg='gym'),
+            items=[('vegeta', 'power'), ('majin', 'power')], mood='fight', bg='gym'),
     6: dict(name='EXCLUSIVE', file='Story-Combo-6-Exclusive', price='499,90',
-            items=[('goku_ssj', 'power'), ('angel', 'halo'), ('cap', 'chest'), ('sock_black', 'loot')],
+            items=[('goku_dourado', 'power'), ('maxpump', 'roll'), ('bone_dad', 'chest'), ('meia_rania', 'loot')],
             mood='boss', bg='boss'),
     7: dict(name='SUMMER', file='Story-Combo-7-Summer', price='299',
-            items=[('aesthetics', 'roll'), ('optimus', 'transform')], mood='summer', bg='summer'),
+            items=[('transformer', 'transform'), ('asthetic', 'roll')], mood='summer', bg='summer'),
 }
 
 
@@ -192,53 +208,21 @@ def pixel_outline(alpha, grow_lo, color):
 
 
 @lru_cache(None)
-def cap_sprite():
-    """Boné desenhado em pixel art (não havia foto do boné)."""
-    w, h = 60, 38
-    im = Image.new('RGBA', (w, h))
-    d = ImageDraw.Draw(im)
-    blk, blk2, hi = (22, 22, 24), (36, 36, 40), (62, 62, 68)
-    d.pieslice((6, 2, 50, 50), 180, 360, fill=blk, outline=DARK)
-    d.line((28, 3, 28, 26), fill=blk2)
-    d.line((14, 9, 20, 26), fill=blk2)
-    d.line((42, 9, 36, 26), fill=blk2)
-    d.arc((9, 5, 47, 47), 200, 250, fill=hi)
-    d.rectangle((26, 1, 30, 3), fill=blk2, outline=DARK)
-    # aba
-    d.polygon([(4, 26), (56, 26), (59, 31), (52, 35), (8, 35), (1, 31)], fill=(14, 14, 16), outline=DARK)
-    d.line((6, 29, 54, 29), fill=blk2)
-    # OX gótico (branco c/ contorno)
-    O = ["..###..", ".#...#.", "#.#.#.#", "#.#.#.#", "#.#.#.#", "#.#.#.#", ".#...#.", "..###.."]
-    X = ["##...##", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#", "##...##"]
-    for gx, G in ((18, O), (30, X)):
-        for yy, row in enumerate(G):
-            for xx, c in enumerate(row):
-                if c == '#':
-                    d.point((gx + xx, 12 + yy), fill=CREAM)
-    d.line((8, 25, 52, 25), fill=RED)
-    return im.resize((w * 7, h * 7), Image.NEAREST)
-
-
-@lru_cache(None)
-def item_base(key, height):
+def item_base(key, height, view='main'):
     it = ITEMS[key]
-    if it['file'] is None:
-        im = cap_sprite()
-        sc = height / im.height
-        im = im.resize((int(im.width * sc) // 7 * 7 or im.width, height), Image.NEAREST)
-    else:
-        src = Image.open(A('items', it['file'])).convert('RGBA')
-        sc = height / src.height
-        im = src.resize((max(1, int(src.width * sc)), height), Image.LANCZOS)
-        a = im.getchannel('A').point(lambda v: 255 if v > 128 else 0)
-        im.putalpha(a)
+    name = it.get(view) or it['main']
+    src = Image.open(os.path.join(HERE, 'pecas', name + '.png')).convert('RGBA')
+    sc = height / src.height
+    im = src.resize((max(1, int(src.width * sc)), height), Image.LANCZOS)
+    a = im.getchannel('A').point(lambda v: 255 if v > 128 else 0)
+    im.putalpha(a)
     return im
 
 
 @lru_cache(None)
-def item_img(key, height):
-    """peça + contorno creme + contorno vermelho em degraus + sombra dura."""
-    core = item_base(key, height)
+def item_img(key, height, view='main'):
+    """foto real da peça + contorno creme + contorno vermelho em degraus + sombra dura."""
+    core = item_base(key, height, view)
     pad = 40
     w, h = core.width + pad * 2, core.height + pad * 2
     a = Image.new('L', (w, h))
@@ -246,18 +230,56 @@ def item_img(key, height):
     sh = with_alpha(pixel_outline(a, 3, (0, 0, 0)), 0.55)
     o2 = pixel_outline(a, 3, RED)
     o1 = pixel_outline(a, 1, CREAM)
-    shadow = Image.new('RGBA', (w, h))
-    shadow.alpha_composite(sh, (0, 0))
     out = Image.new('RGBA', (w + 16, h + 16))
-    out.alpha_composite(shadow, (16, 16))
+    out.alpha_composite(sh, (16, 16))
     out.alpha_composite(o2, (0, 0))
     out.alpha_composite(o1, (0, 0))
     out.alpha_composite(core, (pad, pad))
     return out
 
 
+PAIR_GAP = 24
+
+
+@lru_cache(None)
+def piece_img(key, height, view='main'):
+    """imagem estática da peça; meias = par (mesma foto duplicada, sem espelhar)."""
+    im = item_img(key, height, view)
+    if not ITEMS[key].get('pair'):
+        return im
+    out = Image.new('RGBA', (im.width * 2 + PAIR_GAP, im.height))
+    out.alpha_composite(im, (0, 0))
+    out.alpha_composite(im, (im.width + PAIR_GAP, 0))
+    return out
+
+
 def item_h(key):
     return ITEMS[key].get('h', ITEM_H)
+
+
+def shine(im, u):
+    """faixa de brilho diagonal passando pela estampa (só luz por cima, a foto não muda)."""
+    if u <= 0 or u >= 1:
+        return im
+    w, h = im.size
+    band = Image.new('L', (w, h))
+    d = ImageDraw.Draw(band)
+    x = -0.4 * w + 1.8 * w * u
+    for k, a in ((60, 70), (28, 120)):
+        d.polygon([(x - k, 0), (x + k, 0), (x + k - h * 0.5, h), (x - k - h * 0.5, h)], fill=a)
+    al = np.minimum(np.asarray(band), (np.asarray(im.getchannel('A')) > 200) * 255).astype(np.uint8)
+    lay = Image.new('RGBA', (w, h), (255, 250, 235, 0))
+    lay.putalpha(Image.fromarray(al))
+    out = im.copy()
+    out.alpha_composite(lay)
+    return out
+
+
+def put(dst, im, x, y, scale=1.0, xs=1.0, alpha=1.0, anchor='mm'):
+    """cola com escala horizontal separada (giro / flip 3D falso)."""
+    if xs < 0.999:
+        im = im.resize((max(2, int(im.width * xs)), im.height), Image.LANCZOS)
+    paste(dst, im, x, y, anchor, alpha=alpha, scale=scale)
 
 
 # ------------------------------------------------------------------ pixel art (baixa resolução)
@@ -678,13 +700,18 @@ def hud(dst, t, sch):
     a = clamp((t - 0.25) / 0.12)
     layer = Image.new('RGBA', (W, 220))
     # retrato
-    ph = sch['portrait'](t)
     frame_box(layer, 30, 4, 190, 204)
-    fc = face(ph).crop((0, 0, 140, 186))
-    paste(layer, fc, 40, 12, 'lt')
-    # nome + barras
-    paste(layer, txt('EDSON', 'press', 32, fill=CREAM, shadow=4, shcol=RED_D), 208, 10, 'lt')
-    paste(layer, txt('CONSULTOR OX', 'press', 16, fill=GOLD), 400, 22, 'lt')
+    if PERSONAGEM:
+        fc = face(sch['portrait'](t)).crop((0, 0, 140, 186))
+        paste(layer, fc, 40, 12, 'lt')
+        paste(layer, txt('EDSON', 'press', 32, fill=CREAM, shadow=4, shcol=RED_D), 208, 10, 'lt')
+        paste(layer, txt('CONSULTOR OX', 'press', 16, fill=GOLD), 400, 22, 'lt')
+    else:
+        # emblema de texto no lugar do retrato (sem personagem inventado)
+        paste(layer, txt('OX', 'anton', 110, fill=CREAM, stroke=4, sfill=DARK, shadow=6, shcol=RED), 110, 90)
+        paste(layer, txt('STORE', 'press', 16, fill=GOLD), 110, 176)
+        paste(layer, txt('RANIANDARK', 'press', 32, fill=CREAM, shadow=4, shcol=RED_D), 208, 10, 'lt')
+        paste(layer, txt('P1', 'press', 16, fill=GOLD), 560, 22, 'lt')
     hp = ease_out((t - 0.3) / 0.6)
     bar(layer, 208, 54, 866, 102, hp, GOLD, (255, 236, 160))
     pw = sch['power'](t)
@@ -815,7 +842,8 @@ def item_show(back, top_hi, t, sl, sch):
     cx, cy = ITEM_C
     lcx, lcy = cx // S, cy // S
     ih = item_h(key)
-    img = item_img(key, ih)
+    has_alt = 'alt' in ITEMS[key]
+    img = piece_img(key, ih, 'alt' if has_alt else 'main')   # chega mostrando a frente
     u = t - s
     floor_lo = FEET_Y // S - 2
 
@@ -935,14 +963,36 @@ def item_show(back, top_hi, t, sl, sch):
 
     if t > absorb:
         au = clamp((t - absorb) / 0.18)
-        tx, ty = CHAR_X, FEET_Y - 330
+        tx, ty = (CHAR_X, FEET_Y - 330) if PERSONAGEM else ABSORB
         x = cx + (tx - cx) * ease_out(au)
         y = cy + (ty - cy) * ease_out(au) - 120 * math.sin(au * math.pi)
-        paste(top_hi, img, int(x), int(y), scale=1 - 0.9 * au)
+        paste(top_hi, piece_img(key, ih), int(x), int(y), scale=1 - 0.9 * au)
         return
     pop = ease_back((t - rev) / 0.18) if t >= rev else 1
     sc = 0.6 + 0.4 * pop
-    paste(top_hi, img, cx, cy + bob, scale=sc)
+    tu = t - rev
+    if ITEMS[key].get('pair'):
+        # par de meias: mesma foto duplicada, quicando e girando (giro = escala horizontal)
+        one = item_img(key, ih)
+        off = (one.width + PAIR_GAP) // 2
+        for j, side in enumerate((-1, 1)):
+            ph = tu - j * 0.12
+            spin = clamp(ph / 0.45)
+            xs = abs(math.cos(spin * 2 * math.pi)) if 0 < spin < 1 else 1.0
+            hop = q(abs(math.sin(t * 6.5 + j * 1.6)) * 46, 4)
+            sh = shine(one, (ph - 0.5) / 0.35) if ph > 0.5 else one
+            put(top_hi, sh, cx + side * int(off * sc), cy - hop, scale=sc, xs=max(0.06, xs))
+    elif has_alt:
+        # flip 3D falso: frente -> costas (estampa grande), depois brilho passa pela estampa
+        f = clamp((tu - 0.18) / 0.26)
+        view = 'alt' if f < 0.5 else 'main'
+        xs = max(0.04, abs(math.cos(f * math.pi)))
+        im = piece_img(key, ih, view)
+        if view == 'main':
+            im = shine(im, (tu - 0.5) / 0.4)
+        put(top_hi, im, cx, cy + bob, scale=sc, xs=xs)
+    else:
+        put(top_hi, shine(img, (tu - 0.25) / 0.4), cx, cy + bob, scale=sc)
     if fx == 'halo':
         d = ImageDraw.Draw(back)
         hy = (cy - ih // 2 - 40) // S + bob // S
@@ -957,7 +1007,6 @@ def item_show(back, top_hi, t, sl, sch):
     # textos de efeito
     tag = {'chest': 'ITEM GET!', 'power': 'POWER UP!', 'transform': 'TRANSFORM!', 'halo': 'BLESSED!',
            'loot': 'LOOT!', 'roll': 'CRASH!'}[fx]
-    tu = t - rev
     if 0 <= tu < 0.6 * L:
         im = txt(tag, 'press', 48, fill=GOLD, stroke=0, shadow=6, shcol=RED_D)
         paste(top_hi, im, 600, 1490 + (0 if tu > 0.1 else q((0.1 - tu) * 600)))
@@ -1089,16 +1138,17 @@ def lineup(dst, back, t, sch):
         return
     keys = [sl['key'] for sl in sch['slots']]
     n = len(keys)
-    hmax = {2: 360, 3: 300, 4: 250}[n]
+    hmax = {2: 380, 3: 320, 4: 270}[n]
     ws = []
     for k in keys:
-        im = item_img(k, int(hmax * (0.85 if k.startswith('sock') else 1.0) * (0.7 if k == 'cap' else 1)))
-        ws.append(im)
+        f = 0.8 if ITEMS[k].get('pair') else (0.7 if k.startswith('bone') else 1.0)
+        ws.append(piece_img(k, int(hmax * f)))
     gap = 10
     total = sum(i.width for i in ws) + gap * (n - 1)
-    sc = min(1.0, 1020 / total)
+    sc = min(1.0, 1040 / total)
     x = W // 2 - total * sc / 2
-    y = 880
+    y = 900
+    ox, oy = (CHAR_X, FEET_Y - 330) if PERSONAGEM else ABSORB
     draw_rays(back, LW // 2, y // S, 120, t * 30, (70, 20, 24))
     for i, im in enumerate(ws):
         u = clamp((t - 6.0 - i * 0.07) / 0.22)
@@ -1106,8 +1156,8 @@ def lineup(dst, back, t, sch):
             x += (im.width + gap) * sc
             continue
         tx = x + im.width * sc / 2
-        sx = CHAR_X + (tx - CHAR_X) * ease_out(u)
-        sy = (FEET_Y - 330) + (y - (FEET_Y - 330)) * ease_out(u)
+        sx = ox + (tx - ox) * ease_out(u)
+        sy = oy + (y - oy) * ease_out(u)
         bob = q(6 * math.sin(t * 4 + i), 2)
         paste(dst, im, int(sx), int(sy) + bob, scale=sc * (0.3 + 0.7 * ease_out(u)))
         x += (im.width + gap) * sc
@@ -1129,7 +1179,7 @@ def price(dst, back, t, sch):
     if 0 <= stamp < 0.15:
         sc = 1 + 0.5 * (1 - stamp / 0.15)
     col = CREAM if (stamp < 0 or int(t * 6) % 2 == 0) else GOLD
-    cx = 640
+    cx = 640 if PERSONAGEM else W // 2
     if t < 8.0:
         rs = txt('R$', 'anton', 110, fill=GOLD, stroke=5, sfill=DARK, shadow=8, shcol=RED)
         big = txt(s, 'anton', 260, fill=col, stroke=7, sfill=DARK, shadow=14, shcol=RED)
@@ -1155,14 +1205,17 @@ def price(dst, back, t, sch):
             paste(dst, pill, cx, 1440, alpha=a)
     else:
         # preço vira selo ao lado da vitrine
-        u2 = ease_out((t - 8.0) / 0.25)
+        if t < 8.45:   # deixa o YOU WIN / K.O. limpo
+            return
+        u2 = ease_out((t - 8.45) / 0.25)
         big = txt('R$ ' + p, 'anton', 100, fill=CREAM, stroke=5, sfill=DARK, shadow=8, shcol=RED)
         tag = Image.new('RGBA', (big.width + 50, big.height + 30))
         d = ImageDraw.Draw(tag)
         d.rectangle((0, 0, tag.width - 1, tag.height - 1), fill=RED, outline=CREAM, width=6)
         paste(tag, big, tag.width // 2, tag.height // 2)
         tag = tag.rotate(6, Image.BICUBIC, expand=True)
-        paste(dst, tag, int(640 + (690 - 640) * u2), int(1260 + (1135 - 1260) * u2))
+        tx_ = 690 if PERSONAGEM else W // 2
+        paste(dst, tag, int(640 + (tx_ - 640) * u2), int(1260 + (1140 - 1260) * u2))
 
 
 def closing(dst, t, sch):
@@ -1180,7 +1233,7 @@ def closing(dst, t, sch):
     # caixa de diálogo
     if tw >= 0.5:
         u = ease_out((tw - 0.5) / 0.15)
-        x0, x1 = 330, 1050
+        x0, x1 = (330, 1050) if PERSONAGEM else (90, 990)
         y0, y1 = 1236, 1556
         ym = (y0 + y1) // 2
         hh = int((y1 - y0) / 2 * u)
@@ -1257,14 +1310,16 @@ def render_frame(args):
             dust(back, tt, lx, FEET_Y // S - 2, seed=3, n=12, life=0.6)
             particles(back, tt, 17, lx, FEET_Y // S - 6, n=40, spd=110, g=200, life=0.6, up=True)
 
-    aura(back, t, aura_level(t, sch))
+    if PERSONAGEM:
+        aura(back, t, aura_level(t, sch))
     top_lo = Image.new('RGBA', (LW, LH))
     hi = Image.new('RGBA', (W, H))
     for sl in sch['slots']:
         item_show(back, hi, t, sl, sch)
     lineup(hi, back, t, sch)
     ch = Image.new('RGBA', (W, H))
-    character(ch, back, t, sch)
+    if PERSONAGEM:
+        character(ch, back, t, sch)
     # dust desenhado em back depois do upscale? -> refaz upscale leve só se necessário
     frame = back.resize((W, H), Image.NEAREST)
     frame.alpha_composite(ch)
