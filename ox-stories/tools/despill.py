@@ -14,9 +14,11 @@ for f in sorted(glob.glob(os.path.join(sys.argv[1], '*.png'))):
     k = np.ones((15, 15), np.float32)
     s1 = cv2.filter2D(ref, -1, k); s2 = cv2.filter2D(w, -1, k)
     allowed = np.where(s2 > 0, s1 / np.maximum(s2, 1e-6), 0)
-    allowed = np.minimum(allowed, 12)                         # teto: nada perto da borda pode ser "magenta"
+    allowed = np.clip(allowed, -15, 12)                         # corrige só até neutro (sem virar oliva) e nada magenta na borda
     band = (al > 0) & (dist < 6)
     exc = np.clip(mag - allowed, 0, None) * band
     a[..., 0] -= exc; a[..., 2] -= exc
+    fix = exc > 0
+    a[..., 1] = np.where(fix, np.minimum(a[..., 1], a[..., 0]), a[..., 1])   # sem tom esverdeado na borda
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA').save(f)
     print(os.path.basename(f), 'pixels corrigidos:', int((exc > 0).sum()))
