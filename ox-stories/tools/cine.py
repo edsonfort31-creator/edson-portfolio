@@ -72,6 +72,10 @@ def build_world(variant='gym', seed=3):
     # ---------- camada do meio (espelhos, equipamentos, piso) — parallax 1.0
     mid = Image.new('RGBA', (WW, WH), (0, 0, 0, 0)); d = ImageDraw.Draw(mid)
     for i, x0 in enumerate(range(16, WW - 16, 140)):                    # espelhos
+        if variant == 'beach':                                         # janelão: a praia aparece ao fundo
+            d.rectangle([x0, 140, x0 + 132, 356], outline=(70, 60, 54, 255), width=3)
+            d.rectangle([x0 + 65, 140, x0 + 67, 356], fill=(70, 60, 54, 255)); d.rectangle([x0, 247, x0 + 132, 249], fill=(70, 60, 54, 255))
+            continue
         d.rectangle([x0, 140, x0 + 132, 356], fill=(18, 17, 20, 150), outline=(60, 56, 54, 255))
         d.rectangle([x0 + 1, 141, x0 + 131, 355], outline=(30, 28, 27, 255))
         for k in range(3):
@@ -82,6 +86,14 @@ def build_world(variant='gym', seed=3):
     for y, c in ((382, 18), (396, 17), (416, 16), (444, 15)): d.line([(0, y), (WW, y)], fill=(c, c - 1, c - 2, 255))
     for k in range(-14, 15): d.line([(360 + k * 26, 374), (360 + k * 70, WH)], fill=(16, 15, 14, 255))
     for _ in range(900): d.point((rnd.randrange(WW), rnd.randrange(376, WH)), fill=(31, 29, 28, 255))
+    if variant == 'spin': spin_bikes(d)
+    else: gym_equipment(d)
+    if variant == 'beach': beach_mid(mid, d)
+
+    # ---------- camada próxima (silhuetas de primeiro plano) — parallax 1.35
+    return _near(far, glow, mid)
+
+def gym_equipment(d):
     # rack de agachamento com barra (esquerda)
     for x in (40, 128): d.rectangle([x, 230, x + 4, 372], fill=(62, 58, 56, 255))
     d.rectangle([28, 262, 144, 264], fill=(172, 164, 158, 255))
@@ -101,9 +113,8 @@ def build_world(variant='gym', seed=3):
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col + (255,), outline=(8, 7, 7, 255))
         d.ellipse([cx - r + 3, cy - r + 3, cx + r - 3, cy + r - 3], outline=(RED if col == RED_D else (52, 46, 44)) + (255,))
         d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(90, 84, 80, 255))
-    if variant == 'beach': beach_mid(mid, d)
 
-    # ---------- camada próxima (silhuetas de primeiro plano) — parallax 1.35
+def _near(far, glow, mid):
     nw = 1000; near = Image.new('RGBA', (nw, WH), (0, 0, 0, 0)); d = ImageDraw.Draw(near)
     def plate(cx, cy, r):
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(10, 9, 9, 255), outline=(70, 16, 20, 255), width=2)
@@ -114,8 +125,59 @@ def build_world(variant='gym', seed=3):
     d.rectangle([860, 300, 884, WH], fill=(12, 11, 11, 255)); d.line([(884, 300), (884, WH)], fill=(80, 20, 24, 255))   # coluna
     return dict(far=far, glow=glow, mid=mid, near=near)
 
-def beach_far(img, d): pass        # vídeo 3
-def beach_mid(img, d): pass
+def beach_far(img, d):
+    """Praia de verão vista pelos janelões (y 140-356 do mundo), em pixel art com dithering."""
+    fw = img.width; a = np.asarray(img).astype(np.float32).copy()
+    yy, xx = np.mgrid[0:img.height, 0:fw]
+    top, hor = np.array([92, 40, 86]), np.array([255, 170, 80])          # céu: roxo -> laranja no horizonte
+    k = np.clip((yy - 130) / (292 - 130), 0, 1); k = np.floor(k * 7 + BAYER[yy % 4, xx % 4]) / 7
+    sky = top * (1 - k[..., None]) + hor * k[..., None]
+    reg = (yy >= 130) & (yy < 292); a[reg] = sky[reg]
+    # sol
+    sd = np.sqrt((xx - 196) ** 2 + ((yy - 236) * 1.0) ** 2)
+    a[(sd < 26) & reg] = [255, 214, 120]; a[(sd < 22) & reg] = [255, 236, 170]
+    # mar
+    sea = (yy >= 292) & (yy < 330)
+    kk = np.floor(((yy - 292) / 38) * 4 + BAYER[yy % 4, xx % 4]) / 4
+    a[sea] = (np.array([40, 110, 160]) * (1 - kk[..., None]) + np.array([20, 60, 110]) * kk[..., None])[sea]
+    for y in range(296, 330, 6):                                            # reflexos do sol no mar
+        w = 24 - (y - 296) // 2; a[y, 196 - w:196 + w:3] = [255, 214, 140]
+    sand = (yy >= 330) & (yy < 368); a[sand] = [226, 182, 120]
+    a[sand & ((xx + yy) % 7 == 0)] = [205, 160, 100]
+    img.paste(Image.fromarray(a.astype(np.uint8), 'RGB'))
+    d = ImageDraw.Draw(img)
+    for (px, h) in ((60, 120), (330, 100), (520, 130)):                     # coqueiros (silhueta)
+        for i in range(h // 4):
+            d.rectangle([px + int(6 * math.sin(i / 8)), 366 - i * 4, px + int(6 * math.sin(i / 8)) + 4, 370 - i * 4], fill=(40, 22, 30))
+        tx, ty = px + int(6 * math.sin(h / 32)), 366 - h
+        for ang in (-150, -110, -60, -20, 20, 200):
+            r = math.radians(ang)
+            for j in range(0, 34, 2):
+                x = tx + math.cos(r) * j; y = ty + math.sin(r) * j + (j * j) / 60
+                d.rectangle([int(x), int(y), int(x) + 3, int(y) + 2], fill=(40, 22, 30))
+
+def beach_mid(img, d):
+    # boia e toalha no chão da academia (clima de férias)
+    d.ellipse([560, 350, 600, 372], fill=(255, 196, 64, 255), outline=(120, 60, 10, 255), width=2)
+    d.ellipse([574, 356, 586, 366], fill=(0, 0, 0, 0))
+    for i in range(0, 60, 10): d.rectangle([120 + i, 380, 124 + i, 386], fill=RED + (255,) if (i // 10) % 2 else CREAM + (255,))
+
+def spin_bike(d, x, y=372, s=1.45):
+    """Bike de spinning em pixel art (objeto do cenário, desenhado pelo código)."""
+    def r(a, b, c, e, col): d.rectangle([int(x + a * s), int(y + b * s), int(x + c * s), int(y + e * s)], fill=col + (255,))
+    dark, metal = (58, 52, 52), (130, 122, 116)
+    r(-26, -2, 26, 1, dark); r(-24, -4, -18, -2, metal); r(18, -4, 24, -2, metal)          # base
+    P = lambda a, b: (int(x + a * s), int(y + b * s))
+    d.ellipse([*P(4, -34), *P(28, -10)], fill=(20, 18, 18, 255), outline=RED + (255,), width=3)   # volante
+    d.ellipse([*P(13, -25), *P(19, -19)], fill=metal + (255,))
+    d.line([P(-14, -2), P(-4, -40)], fill=dark + (255,), width=5)       # tubo do selim
+    d.line([P(-6, -30), P(16, -22)], fill=dark + (255,), width=5)       # quadro
+    d.line([P(14, -2), P(12, -52)], fill=dark + (255,), width=5)        # coluna do guidão
+    r(-12, -44, 2, -40, (40, 36, 35)); r(6, -56, 22, -52, (40, 36, 35)); r(20, -58, 23, -50, metal)   # selim e guidão
+    r(-2, -22, 2, -14, RED)                                                                    # pedal
+
+def spin_bikes(d):
+    for x in (110, 230, 460, 590): spin_bike(d, x)
 
 # ------------------------------------------------------------------ câmera / composição
 PAR = {'far': 0.5, 'mid': 1.0, 'near': 1.35}
@@ -184,7 +246,7 @@ def letterbox(img, h_open, color=(0, 0, 0)):
 
 # ------------------------------------------------------------------ CTA final (padrão dos 4 vídeos)
 CTA_TEXT = 'Toque no link e fale com o Edson, consultor OX'
-STICKER = (160, 1450, 920, 1600)          # caixinha vazia 760x150 para o adesivo de link do Instagram
+STICKER = (160, 1435, 920, 1565)          # caixinha vazia 760x130, inteira acima da margem de 1580 px
 
 def sticker_box(img, t_local):
     """Caixa vazia (sem texto) com contorno fino creme + seta pixelada à esquerda apontando para ela.
