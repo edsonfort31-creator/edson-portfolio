@@ -1,2 +1,3 @@
 .claude/
 ox-stories/out/*.wav
+__pycache__/
