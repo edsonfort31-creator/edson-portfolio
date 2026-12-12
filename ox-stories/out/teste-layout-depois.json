@@ -1,0 +1,46 @@
+[
+ {
+  "story": "story1",
+  "frames": 420,
+  "closes": {
+   "olhos 10x": 22,
+   "mão 6x": 33
+  },
+  "bad_frames": 0,
+  "detail": {},
+  "per_shot": {}
+ },
+ {
+  "story": "story2",
+  "frames": 408,
+  "closes": {
+   "olhos 10x": 16,
+   "mão 6x": 6
+  },
+  "bad_frames": 0,
+  "detail": {},
+  "per_shot": {}
+ },
+ {
+  "story": "story3",
+  "frames": 333,
+  "closes": {
+   "olhos 10x": 19,
+   "mão 6x": 18
+  },
+  "bad_frames": 0,
+  "detail": {},
+  "per_shot": {}
+ },
+ {
+  "story": "story4",
+  "frames": 390,
+  "closes": {
+   "olhos 10x": 20,
+   "mão 6x": 23
+  },
+  "bad_frames": 0,
+  "detail": {},
+  "per_shot": {}
+ }
+]

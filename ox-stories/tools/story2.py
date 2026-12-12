@@ -104,8 +104,11 @@ def sub_line(img, tl, y, txt):
     ImageDraw.Draw(img, 'RGBA').rectangle([W // 2 - w // 2 - 24, y - 10, W // 2 + w // 2 + 24, y + 56], fill=(8, 6, 6, int(210 * q)))
     draw_text(img, (W // 2, y), txt, f, fill=CREAM, anchor='mt', alpha=255 * q)
 
-def main(mode='preview'):
+def setup():
     set_world(build_world('gym', seed=5))
+
+def main(mode='preview'):
+    setup()
     if mode == 'stills':
         stills(frame, [float(x) for x in sys.argv[2:]]); return
     wav = build_audio(f'{OUT}/s2.wav')

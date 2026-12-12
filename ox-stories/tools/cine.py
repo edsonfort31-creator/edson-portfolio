@@ -4,13 +4,13 @@ Personagem: só quadros da sprite sheet de animação (sem redesenho), ampliados
 import os, math, random, json
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from engine import (W, H, FPS, BG, GLOW, RED, CREAM, DARK, RED_D, GOLD, font, draw_text, text_size, wrap,
+from engine import (LAYOUT, rec, W, H, FPS, BG, GLOW, RED, CREAM, DARK, RED_D, GOLD, font, draw_text, text_size, wrap,
                     clamp, prog, ease_out, ease_in, back_out, BAYER, ROOT)
 
 ANIM = os.path.join(ROOT, 'sprites', 'anim')
 CHAR_FPS = 12
 META = json.load(open(os.path.join(ANIM, 'meta.json')))
-AX, BASE = META['anchor']                      # âncora do quadro: x=64 (centro), y=140 (pés)
+AX, BASE = META['anchor']                      # âncora do quadro: x=80 (centro), y=140 (pés)
 
 # ------------------------------------------------------------------ personagem
 _fc = {}
@@ -182,10 +182,34 @@ def spin_bikes(d):
 # ------------------------------------------------------------------ câmera / composição
 PAR = {'far': 0.5, 'mid': 1.0, 'near': 1.35}
 
-def render_view(world, cam_x, cam_y, S, chars=(), t=0.0, bg_blur=0, glow_k=1.0, extra_mid=None, out_w=W, out_h=H):
-    """cam_x, cam_y = canto superior esquerdo da vista em px de arte (inteiros). Retorna imagem 1080x1920."""
+_bb = {}
+def opaque_box(name):
+    """Caixa dos pixels opacos do quadro (coordenadas do canvas 160x144)."""
+    if name not in _bb: _bb[name] = frame_img(name).getchannel('A').getbbox()
+    return _bb[name]
+
+def union_box(names):
+    bs = [opaque_box(n) for n in names]
+    return (min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs))
+
+def keep_in_frame(cam_x, cam_y, S, chars, out_w, out_h, margin=30):
+    """Ajusta a câmera (em px de arte inteiros) para o personagem inteiro ficar a >= margin px das bordas."""
+    m = -(-margin // S); vw, vh = out_w // S, out_h // S
+    for (name, wx, flip, lift) in chars:
+        x0, y0, x1, y1 = opaque_box(name); fx = int(wx) - AX; fy = FLOOR - BASE - int(lift)
+        cam_x = min(cam_x, fx + x0 - m); cam_x = max(cam_x, fx + x1 + m - vw)
+        cam_y = min(cam_y, fy + y0 - m); cam_y = max(cam_y, fy + y1 + m - vh)
+    return cam_x, cam_y
+
+def render_view(world, cam_x, cam_y, S, chars=(), t=0.0, bg_blur=0, glow_k=1.0, extra_mid=None, out_w=W, out_h=H,
+                dst=(0, 0), region=None, margin=30, keep=True):
+    """cam_x, cam_y = canto superior esquerdo da vista em px de arte (inteiros). Retorna imagem out_w x out_h.
+    dst/region/margin só servem ao registro de layout: onde a vista será colada e a área (com margem) do personagem."""
     vw, vh = out_w // S, out_h // S
     cam_x = int(clamp(int(cam_x), 0, WW - vw)); cam_y = int(clamp(int(cam_y), 0, WH - vh))
+    if keep and LAYOUT.get('keep', True) and not LAYOUT['close']:
+        cam_x, cam_y = keep_in_frame(cam_x, cam_y, S, chars, out_w, out_h, margin)
+        cam_x = int(clamp(cam_x, 0, WW - vw)); cam_y = int(clamp(cam_y, 0, WH - vh))
     fx, fy = int(cam_x * PAR['far']) + 0, int(cam_y * PAR['far'] + (1 - PAR['far']) * 0)
     far = world['far'].crop((fx, cam_y, fx + vw, cam_y + vh))
     farr = np.asarray(far).astype(np.float32)
@@ -201,6 +225,11 @@ def render_view(world, cam_x, cam_y, S, chars=(), t=0.0, bg_blur=0, glow_k=1.0, 
         x = int(wx) - (fr.width - AX if flip else AX) - cam_x
         y = FLOOR - BASE - int(lift) - cam_y
         view.paste(fr, (x, y), fr)
+        if LAYOUT['on']:
+            b = fr.getchannel('A').getbbox(); ox, oy = dst
+            rec('char', (ox + (x + b[0]) * S, oy + (y + b[1]) * S, ox + (x + b[2]) * S, oy + (y + b[3]) * S),
+                name=name, flip=flip, S=S, sx=ox + x * S, sy=oy + y * S, view=(ox, oy, ox + vw * S, oy + vh * S),
+                region=region or (0, 0, W, H), margin=margin)
     nx = int(cam_x * PAR['near'])
     near = world['near'].crop((nx, cam_y, nx + vw, cam_y + vh))
     if bg_blur: near = _hblur(near, int(bg_blur * 1.4))
@@ -242,6 +271,7 @@ def letterbox(img, h_open, color=(0, 0, 0)):
     """Barras pretas: deixa uma faixa central de altura h_open."""
     d = ImageDraw.Draw(img); top = (H - h_open) // 2
     d.rectangle([0, 0, W, top], fill=color); d.rectangle([0, top + h_open, W, H], fill=color)
+    rec('bar', (0, 0, W, top)); rec('bar', (0, top + h_open, W, H))
 
 
 # ------------------------------------------------------------------ CTA final (padrão dos 4 vídeos)
@@ -253,6 +283,7 @@ def sticker_box(img, t_local):
     Desenhada por último: nada fica por cima desta área."""
     x0, y0, x1, y1 = STICKER
     d = ImageDraw.Draw(img)
+    rec('card', (x0 - 140, y0, x1, y1), what='caixinha+seta')
     d.rounded_rectangle([x0, y0, x1, y1], radius=28, fill=(14, 13, 12), outline=CREAM, width=3)
     u = 10; bob = 10 if int(t_local * 4) % 2 else 0         # seta em pixels de 10 px, balançando para a caixa
     cy = (y0 + y1) // 2; tip = x0 - 16 - bob

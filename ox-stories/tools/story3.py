@@ -84,30 +84,36 @@ def frame(t):
     return finish(img, t, DUR, k, tl, ca=ca, grain_t=fz, warm=WARM)
 
 def reveal(t, tl):
-    """BOOM: comemoração em plano médio; congela no salto (freeze frame) e o título surge no personagem."""
+    """BOOM: comemoração em plano médio (5x); congela no salto (freeze frame) e o título surge acima do personagem.
+    Caixa máxima dos quadros da comemoração centralizada; texto, legenda e personagem não se sobrepõem."""
     tt = min(t, T_FREEZE); tl2 = tt - T_BOOM
     nm = anim_frame('cheer', tl2 + 1 / CHAR_FPS) if t < T_FREEZE else 'cheer_03'      # congela no salto (cheer_03)
-    lift = 4 if nm == 'cheer_03' else (2 if nm == 'cheer_04' else 0)
-    cam_y = int(150 - 12 * ease_out(clamp(tl2 / 0.4)))
-    img = view(CX_MAIN - 90, cam_y, 6, [(nm, CX_MAIN, False, 0)], tt)
+    S = 5; box = union_box(CYCLES['cheer'])
+    cam_y = FLOOR - FEET_Y // S + int(6 * (1 - ease_out(clamp(tl2 / 0.4))))            # tilt curto até os pés em 1580
+    img = view(centered_cam(box, S, W, W / 2), cam_y, S, [(nm, CX_MAIN, False, 0)], tt)
     if t < T_FREEZE: return img, None
-    img = freeze_caption(img, t, T_FREEZE, x0=70, y0=1300, title=NAME, sub='CONSULTOR OX')
-    # título e preço aparecendo sobre o personagem congelado
+    head = FEET_Y - (BASE - box[1]) * S
+    img = freeze_caption(img, t, T_FREEZE, x0=W // 2 - 200, y1=head - 34, w=400, title=NAME, sub='CONSULTOR OX')
+    # preço e datas aparecendo acima do personagem congelado
     k = prog(t, T_FREEZE + 0.3, T_FREEZE + 0.45)
     if k > 0:
-        d = ImageDraw.Draw(img, 'RGBA'); d.rectangle([0, 270, W, 760], fill=(10, 4, 4, int(200 * k)))
+        d = ImageDraw.Draw(img, 'RGBA'); d.rectangle([0, 270, W, 740], fill=(10, 4, 4, int(200 * k))); rec('card', (0, 270, W, 740), what='faixa do preço')
         s = slam(t - T_FREEZE - 0.3, 0.14)
-        fp = font('anton', int(230 * s)); fr = font('anton', int(80 * s))
+        fs = fit_size(['R$ ' + PRICE], 'anton', 230 * s, TEXT_W, 10); kk = fs / 230
+        fp = font('anton', fs); fr = font('anton', int(80 * kk))
         wp = text_size(PRICE, fp)[0]; wr = text_size('R$', fr)[0]; x0 = W // 2 - (wr + 12 + wp) // 2
-        draw_text(img, (x0, 560 - int(130 * s)), 'R$', fr, fill=RED, anchor='ls', shadow=(0, 0, 0), sdist=5)
+        draw_text(img, (x0, 560 - int(130 * kk)), 'R$', fr, fill=RED, anchor='ls', shadow=(0, 0, 0), sdist=5)
         draw_text(img, (x0 + wr + 12, 560), PRICE, fp, fill=GOLD, anchor='ls', shadow=RED_D, sdist=10)
     k2 = prog(t, T_FREEZE + 0.7, T_FREEZE + 0.85)
     if k2 > 0:
-        draw_text(img, (W // 2, 610), DATES, font('anton', 84), fill=CREAM, anchor='mt', shadow=(0, 0, 0), sdist=6, alpha=255 * k2)
+        text_block(img, W // 2, 600, DATES, 'anton', 84, TEXT_W, pad=6, fill=CREAM, shadow=(0, 0, 0), sdist=6, alpha=255 * k2)
     return img, T_FREEZE
 
-def main(mode='full'):
+def setup():
     set_world(build_world('beach', seed=9))
+
+def main(mode='full'):
+    setup()
     if mode == 'stills':
         stills(frame, [float(x) for x in sys.argv[2:]]); return
     wav = build_audio(f'{OUT}/s3.wav')

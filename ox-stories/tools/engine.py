@@ -13,6 +13,14 @@ SAFE_TOP, SAFE_BOT = 250, 1920 - 340          # 250 px livres no topo, 340 px li
 BG = (14, 13, 12); GLOW = (58, 13, 16); RED = (200, 32, 43); CREAM = (241, 230, 207)
 DARK = (21, 17, 16); RED_D = (110, 18, 24); GOLD = (255, 196, 64)
 
+# ---------------------------------------------------------------- registro de layout (teste automático de enquadramento)
+LAYOUT = {'on': False, 'items': [], 'close': None, 'split': False, 'fast': False, 'keep': os.environ.get('OX_KEEP', '1') == '1'}
+def layout_reset(on=True):
+    LAYOUT.update(on=on, items=[], close=None, split=False)
+def rec(kind, box, **kw):
+    """Registra um elemento desenhado no quadro (coordenadas de tela 1080x1920)."""
+    if LAYOUT['on']: LAYOUT['items'].append(dict(kind=kind, box=tuple(int(v) for v in box), **kw))
+
 # ---------------------------------------------------------------- fontes
 _fc = {}
 def font(name, size):
@@ -33,6 +41,10 @@ def draw_text(img, xy, t, f, fill=CREAM, anchor='la', shadow=None, sdist=6, stro
     d = ImageDraw.Draw(img, 'RGBA')
     if pixel: d.fontmode = '1'
     x, y = xy; a = int(alpha)
+    if LAYOUT['on'] and img.size == (W, H):
+        b = d.textbbox((x, y), t, font=f, anchor=anchor, stroke_width=stroke)
+        if shadow is not None: b = (b[0], b[1], b[2] + max(sdist, 0), b[3] + max(sdist, 0))
+        rec('text', b, txt=t)
     if shadow is not None:
         d.text((x + sdist, y + sdist), t, font=f, fill=tuple(shadow[:3]) + (a,), anchor=anchor, stroke_width=stroke, stroke_fill=tuple(shadow[:3]) + (a,))
     d.text((x, y), t, font=f, fill=tuple(fill[:3]) + (a,), anchor=anchor, stroke_width=stroke, stroke_fill=tuple(stroke_fill[:3]) + (a,))

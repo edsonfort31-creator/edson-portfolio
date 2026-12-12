@@ -6,7 +6,7 @@ from PIL import Image
 RAW, OUT = sys.argv[1], sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
 meta = json.load(open(os.path.join(RAW, 'meta.json')))
-CW, CH, AX, BASE = 128, 144, 64, 140          # canvas de cada quadro; âncora x=64, pés em y=140
+CW, CH, AX, BASE = 160, 144, 80, 140          # canvas de cada quadro (160 px: o braço estendido cabe inteiro); âncora x=80, pés em y=140
 rows = {}
 for k, v in meta.items(): rows.setdefault(k.split('_')[0], []).append(k)
 out = {}

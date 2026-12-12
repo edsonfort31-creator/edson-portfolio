@@ -32,7 +32,7 @@ for _, n, kind in INSERTS:
     SHOTS.append((t, t + n / FPS, 'ins_' + kind)); t += n / FPS
 T_SIL = t; T_BOOM = T_SIL + 4 / FPS
 SHOTS += [(T_SIL, T_BOOM, 'silence'), (T_BOOM, 10.90, 'split'), (10.90, 11.40, 'end'), (11.40, DUR, 'cta')]
-T_FREEZE = 9.95
+T_FREEZE = 9.95; T_END = 10.90
 
 def shot_at(t):
     for a, b, k in SHOTS:
@@ -67,7 +67,7 @@ def frame(t):
     elif k == 'round':
         img = Image.new('RGB', (W, H), BG); marquee(img, t)
         s = slam(tl, 0.1)
-        draw_text(img, (W // 2, 820), 'ROUND 1', font('anton', int(250 * s)), fill=CREAM, anchor='mm', shadow=RED, sdist=12, stroke=4, stroke_fill=RED_D)
+        draw_text(img, (W // 2, 820), 'ROUND 1', font('anton', fit_size(['ROUND 1'], 'anton', 250 * s, TEXT_W, 16)), fill=CREAM, anchor='mm', shadow=RED, sdist=12, stroke=4, stroke_fill=RED_D)
         draw_text(img, (W // 2, 1030), 'SELECT YOUR PLAN', font('px', 36), fill=GOLD, anchor='mm', pixel=True)
         ca = 8 if tl < 0.1 else 0
     elif k == 'crash':
@@ -121,76 +121,23 @@ def frame(t):
     elif k == 'silence':
         img = Image.new('RGB', (W, H), (0, 0, 0)); return img
     elif k == 'split':
-        img = split_screen(t, tl); ca = 12 if tl < 0.15 else (10 if abs(t - T_FREEZE) < 0.1 else 0)
+        panels = [dict(tag='P1', tagcol=RED, name=PLUS_NAME, price=PLUS_PRICE, suffix='/mês', col=CREAM, lines=[]),
+                  dict(tag='P2', tagcol=CREAM, name=PREM_NAME, price=PREM_PRICE, suffix='/mês', col=GOLD, lines=PERKS)]
+        img = split_generic(t, tl, T_BOOM, T_FREEZE, panels, common=COMMON_LINE, name_size=72)
+        ca = 12 if tl < 0.15 else (10 if abs(t - T_FREEZE) < 0.1 else 0)
     elif k == 'end':
         img = Image.new('RGB', (W, H), (0, 0, 0))
         draw_text(img, (W // 2, 860), 'THE END', font('anton', int(230 * slam(tl, 0.15))), fill=CREAM, anchor='mm', shadow=RED_D, sdist=10)
         ImageDraw.Draw(img).rectangle([300, 1010, 780, 1018], fill=RED)
     else:
         img = cta(t, tl)
-    fz = k == 'split' and t >= T_FREEZE
-    out = film(img, T_FREEZE if fz else t, ca=ca)
-    # fade in / out 0,3 s
-    fade = min(prog(t, 0, 0.3), 1 - prog(t, DUR - 0.3, DUR))
-    if k == 'cta': sticker_box(out, tl)
-    if fade < 1: out = Image.fromarray((np.asarray(out).astype(np.float32) * fade).astype(np.uint8))
-    return out
+    return finish(img, t, DUR, k, tl, ca=ca, grain_t=T_FREEZE if (k == 'split' and t >= T_FREEZE) else None)
 
-def split_screen(t, tl):
-    """Tela dividida: as duas linhas da montagem se encontram. Freeze frame com legenda no personagem."""
-    tt = min(t, T_FREEZE); tl2 = tt - T_BOOM
-    img = Image.new('RGB', (W, H), BG)
-    S = 4; half = W // 2
-    for side in (0, 1):
-        flip = False                      # sem espelhar: as letras do boné não podem sair invertidas
-        nm = anim_frame('cheer', tl2) if tl2 < 6 / CHAR_FPS else anim_frame('present_hold', tl2)
-        cam = CX_MAIN - (half // S) // 2 + (12 if side == 0 else -12)
-        v = render_view(WORLD, cam + (0 if side == 0 else 40), 0, S, [(nm, CX_MAIN, flip, 0)], tt, out_w=half, out_h=H)
-        # cada metade entra deslizando de cima/baixo
-        p = ease_out(clamp(tl2 / 0.18)); dy = snap((1 - p) * (H if side == 0 else -H))
-        img.paste(v, (side * half, dy))
-    d = ImageDraw.Draw(img, 'RGBA')
-    d.rectangle([half - 6, 0, half + 5, H], fill=RED)
-    for side, (nm, pr, col) in enumerate(((PLUS_NAME, PLUS_PRICE, CREAM), (PREM_NAME, PREM_PRICE, GOLD))):
-        cx = half // 2 + side * half; q = prog(tl, 0.05 + side * 0.08, 0.2 + side * 0.08)
-        if q <= 0: continue
-        s = slam(tl - 0.05 - side * 0.08, 0.14)
-        tag(img, cx, 300, 'P1' if side == 0 else 'P2', RED if side == 0 else CREAM, anchor='m')
-        draw_text(img, (cx, 362), nm, font('anton', int(86 * s)), fill=col, anchor='mt', shadow=(0, 0, 0), sdist=6)
-        fp = font('anton', int(170 * s)); fr = font('anton', int(60 * s)); fm = font('inter8', int(34 * s))
-        wp = text_size(pr, fp)[0]; wr = text_size('R$', fr)[0]; tot = wr + 10 + wp
-        x0 = cx - tot // 2; base = 650
-        draw_text(img, (x0, base - int(100 * s)), 'R$', fr, fill=RED, anchor='ls', shadow=(0, 0, 0), sdist=4)
-        draw_text(img, (x0 + wr + 10, base), pr, fp, fill=col, anchor='ls', shadow=RED_D, sdist=8)
-        draw_text(img, (cx, base + 16), '/mês', fm, fill=col, anchor='mt')
-        if side == 1:
-            for i, pk in enumerate(PERKS):
-                qa = prog(tl, 0.45 + 0.3 * i, 0.6 + 0.3 * i)
-                if qa > 0: draw_text(img, (cx, 730 + i * 44), pk, font('inter', 28), fill=CREAM, anchor='mt', alpha=255 * qa)
-    # linha comum, atravessando as duas metades (as linhas se encontram)
-    q = prog(tl, 0.9, 1.1)
-    if q > 0:
-        d.rectangle([40, 850, W - 40, 1010], fill=(8, 6, 6, int(225 * q)))
-        d.rectangle([40, 850, W - 40, 855], fill=RED + (int(255 * q),))
-        y = 872
-        for ln in wrap(COMMON_LINE, font('inter', 30), W - 140):
-            draw_text(img, (W // 2, y), ln, font('inter', 30), fill=CREAM, anchor='mt', alpha=255 * q); y += 42
-    if t >= T_FREEZE:                                         # freeze frame com legenda (Tarantino)
-        k = ease_out(prog(t, T_FREEZE, T_FREEZE + 0.12))
-        a = np.asarray(img).astype(np.float32); g = a.mean(2, keepdims=True)
-        a = a * (1 - 0.45 * k) + g * 0.45 * k; a[..., 0] *= 1 + 0.12 * k
-        img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
-        d = ImageDraw.Draw(img)
-        x0 = 70; y0 = 1420
-        d.rectangle([x0, y0, x0 + int(380 * k), y0 + 128], fill=RED)
-        if k > 0.6:
-            draw_text(img, (x0 + 22, y0 + 14), 'EDSON', font('anton', 64), fill=CREAM)
-            draw_text(img, (x0 + 24, y0 + 90), 'CONSULTOR OX', font('px', 20), fill=CREAM, pixel=True)
-            d.polygon([(x0 + 180, y0), (x0 + 220, y0), (x0 + 200, y0 - 34)], fill=RED)
-    return img
+def setup():
+    set_world(build_world())
 
 def main(mode='preview'):
-    set_world(build_world())
+    setup()
     os.makedirs(OUT, exist_ok=True)
     from engine import encode
     if mode == 'stills':
