@@ -32,7 +32,7 @@ def place(buf, sig, t, gain=1.0):
     j = min(len(buf), i + len(sig)); buf[i:j] += sig[:j - i] * gain
 
 # ------------------------------------------------------------------ trilha
-def music(dur, bpm=132, key_shift=0, seed=1):
+def music(dur, bpm=132, key_shift=0, seed=1, parts=('bass', 'arp', 'lead', 'drums')):
     """Loop de 4 compassos (Am - F - C - G) estilo arcade de luta."""
     n = int(dur * SR); buf = np.zeros(n)
     st = 60 / bpm / 4                     # semicolcheia
@@ -45,27 +45,27 @@ def music(dur, bpm=132, key_shift=0, seed=1):
         bar = (step // 16) % 4; s16 = step % 16
         root, chord = prog[bar]; rf = hz(root) * 2 ** (key_shift / 12)
         # baixo pulsado (oitavas)
-        if s16 % 2 == 0:
+        if 'bass' in parts and s16 % 2 == 0:
             f = rf * (2 if s16 % 4 == 2 else 1); m = int(st * 0.9 * SR)
             place(buf, pulse(f, m, 0.5) * env(m, d=0.05, s=0.5, r=0.02), t, 0.20)
         # arpejo rápido (canal 2)
         f = rf * 4 * 2 ** (chord[s16 % 3] / 12); m = int(st * 0.7 * SR)
-        place(buf, pulse(f, m, 0.125) * env(m, d=0.03, s=0.3, r=0.02), t, 0.055)
+        if 'arp' in parts: place(buf, pulse(f, m, 0.125) * env(m, d=0.03, s=0.3, r=0.02), t, 0.055)
         # melodia (canal 1)
-        if rhythm[s16]:
+        if 'lead' in parts and rhythm[s16]:
             li = (bar % 2) * 16 + s16; f = hz(lead[li]) * 2 ** (key_shift / 12); m = int(st * 1.6 * SR)
             v = pulse(f, m, 0.25) + 0.3 * pulse(f * 1.003, m, 0.25)
             place(buf, v * env(m, d=0.1, s=0.5, r=0.04), t, 0.085)
         # bateria
-        if s16 in (0, 8, 10):
+        if 'drums' in parts and s16 in (0, 8, 10):
             m = int(0.16 * SR); tt = np.arange(m) / SR
             k = np.sin(2 * np.pi * np.cumsum(150 * np.exp(-tt * 28) + 45) / SR) * np.exp(-tt * 18)
             place(buf, k, t, 0.42)
-        if s16 in (4, 12):
+        if 'drums' in parts and s16 in (4, 12):
             m = int(0.14 * SR); tt = np.arange(m) / SR
             sn = noise(m, step) * np.exp(-tt * 26) + 0.4 * tri(190, m) * np.exp(-tt * 30)
             place(buf, sn, t, 0.22)
-        if s16 % 2 == 1:
+        if 'drums' in parts and s16 % 2 == 1:
             m = int(0.035 * SR); hh = np.diff(noise(m + 1, step + 99)) * np.exp(-np.arange(m) / SR * 120)
             place(buf, hh, t, 0.07)
         step += 1; t += st
@@ -145,6 +145,75 @@ def mix(dur, events, out_wav, bpm=132, key_shift=0, music_gain=0.55):
     peak = np.abs(mixd).max(); mixd *= (10 ** (-5 / 20)) / peak   # margem: o AAC sobe ~1,5 dB; resultado final <= -3 dB
     st = np.stack([mixd, mixd], 1)
     pcm = (st * 32767).astype(np.int16)
+    with wave.open(out_wav, 'wb') as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
+    return out_wav
+
+
+# ------------------------------------------------------------------ camadas de cinema
+def sfx_tick():
+    """Tique de relógio: clique curto e seco."""
+    m = int(0.03 * SR); t = np.arange(m) / SR
+    return (np.sin(2 * np.pi * 3100 * t) * 0.6 + np.diff(noise(m + 1, 21)) * 0.8) * np.exp(-t * 260)
+
+def sfx_tock():
+    m = int(0.03 * SR); t = np.arange(m) / SR
+    return (np.sin(2 * np.pi * 2300 * t) * 0.6 + np.diff(noise(m + 1, 22)) * 0.6) * np.exp(-t * 240)
+
+def sfx_sub():
+    """Pulso grave nos cortes importantes."""
+    m = int(0.45 * SR); t = np.arange(m) / SR
+    return np.sin(2 * np.pi * np.cumsum(70 * np.exp(-t * 9) + 42) / SR) * np.exp(-t * 7) * (1 - np.exp(-t * 400))
+
+def sfx_boom():
+    """Golpe de sub-baixo: queda de 90 a 28 Hz + estalo + cauda longa."""
+    m = int(2.6 * SR); t = np.arange(m) / SR
+    sub = np.sin(2 * np.pi * np.cumsum(62 * np.exp(-t * 3.2) + 28) / SR) * np.exp(-t * 1.5)
+    crack = noise(m, 40) * np.exp(-t * 30) * 0.7
+    body = np.convolve(noise(m, 41), np.ones(60) / 60, 'same') * np.exp(-t * 2.2) * 2.0
+    return np.tanh(1.8 * (sub * 1.1 + crack + body)) * (1 - np.exp(-t * 600))
+
+def riser(dur, seed=0):
+    """Tom de Shepard: parece subir sem parar. Volume cresce até o fim."""
+    m = int(dur * SR); t = np.arange(m) / SR; out = np.zeros(m)
+    n_oct, base, rate = 7, 40.0, 0.55                     # sobe 0,55 oitava por segundo
+    for k in range(n_oct):
+        pos = (k + rate * t) % n_oct                          # posição em oitavas (volta ao grave)
+        f = base * 2 ** pos
+        amp = np.exp(-0.5 * ((pos - n_oct / 2) / 1.2) ** 2)
+        out += np.sin(2 * np.pi * np.cumsum(f) / SR) * amp
+    trem = 1 + 0.25 * np.sin(2 * np.pi * (4 + 6 * t / dur) * t)   # pulsação acelerando
+    return out / n_oct * 2.2 * (t / dur) ** 1.6 * trem
+
+def sfx_whip():
+    return sfx_swoosh(0.22, up=True) * 1.2
+
+def sfx_crash():
+    """Crash zoom: swoosh curto subindo + impacto."""
+    return np.concatenate([sfx_swoosh(0.14, up=True), np.zeros(1)]) * 1.2
+
+SFX.update({'tick': sfx_tick, 'tock': sfx_tock, 'sub': sfx_sub, 'boom': sfx_boom, 'whip': sfx_whip, 'crash': sfx_crash})
+
+def mix_cine(dur, events, out_wav, sections, silence=None, risers=(), bpm=128):
+    """sections = [(t0, t1, parts, ganho)] trechos da trilha (cada um começa no tempo forte);
+    risers = [(t0, t1, ganho)]; silence = (t0, t1) zera tudo (silêncio total antes do impacto)."""
+    n = int(dur * SR); buf = np.zeros(n)
+    for (t0, t1, parts, g) in sections:
+        seg = music(t1 - t0 + 0.01, bpm, parts=parts) * g
+        f = int(0.04 * SR); seg[-f:] *= np.linspace(1, 0, f)
+        place(buf, seg, t0)
+    for (t0, t1, g) in risers: place(buf, riser(t1 - t0), t0, g)
+    cache = {}
+    for t, name, g in events:
+        if name not in cache: cache[name] = SFX[name]()
+        place(buf, cache[name], t, g)
+    buf = np.tanh(buf * 1.1) / np.tanh(1.1)
+    if silence:
+        a, b = int(silence[0] * SR), int(silence[1] * SR); r = int(0.012 * SR)
+        buf[a - r:a] *= np.linspace(1, 0, r); buf[a:b] = 0
+    f = int(0.3 * SR); ramp = np.linspace(0, 1, f); buf[:f] *= ramp; buf[-f:] *= ramp[::-1]
+    buf *= (10 ** (-6.5 / 20)) / np.abs(buf).max()        # margem para o AAC: pico final <= -3 dB
+    pcm = (np.stack([buf, buf], 1) * 32767).astype(np.int16)
     with wave.open(out_wav, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
     return out_wav
